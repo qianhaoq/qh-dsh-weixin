@@ -58,11 +58,12 @@ export class DshDriver implements AgentDriver {
     }
     const existing = this.store.session(user);
     const workspace = await this.ctx.workspaceRegistry.create(this.options.workspaceRoot);
+    const cwd = this.ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId);
+    if (cwd !== this.options.workspaceRoot) throw new WeixinError('AGENT', 'workspace', 'Workspace environment does not match the configured directory.');
     const preset = (await this.ctx.agentPresets.resolve(this.options.agentPreset)).id;
     const options = this.options.provider && this.options.model ? { provider: this.options.provider, model: this.options.model } : this.ctx.agentDefaultModel.currentSelection();
-    const selection = { current: options.provider && options.model ? { provider: options.provider, model: options.model } : undefined, assembled: undefined };
     const setup = async (ctx: Context): Promise<void> => {
-      installModelSelection(ctx, selection);
+      installModelSelection(ctx);
       await this.ctx.agentPresets.mount(ctx, preset);
       ctx.systemPrompt.section({
         name: 'weixin:channel', order: ctx.systemPrompt.getSectionOrder('WEB_SURFACE'),
@@ -79,7 +80,7 @@ export class DshDriver implements AgentDriver {
     let handle: AgentHandle;
     try {
       handle = existing ? await this.ctx.agents.resume({ resumeSessionId: id, agentOptions: options, signal, setup }) :
-        await this.ctx.agents.create({ sessionId: id, agentOptions: options, signal, meta: { cwd: workspace.path, agentPreset: preset }, setup });
+        await this.ctx.agents.create({ sessionId: id, agentOptions: options, signal, meta: { cwd, agentPreset: preset }, setup });
     } catch (error) {
       signal.throwIfAborted();
       if (!existing || (!this.ctx.agents.get(id) && !isSessionConflict(error))) throw error;
@@ -90,7 +91,7 @@ export class DshDriver implements AgentDriver {
     let workspaceMismatch = false;
     try {
       signal.throwIfAborted();
-      workspaceMismatch = handle.agent.session.header.cwd !== workspace.path;
+      workspaceMismatch = handle.agent.session.header.cwd !== cwd;
       if (workspaceMismatch) throw new WeixinError('AGENT', 'conversation', 'Saved Session belongs to another workspace.');
       this.ctx.permissionPresets.set(handle.agent.session, this.options.permissionPreset);
       setApprovalPolicy(handle.agent.session, 'never');
@@ -163,7 +164,7 @@ export class DshDriver implements AgentDriver {
       while (true) {
         await agent.whenIdle();
         const seq = agent.session.seq;
-        if (!await this.ctx.subagents.waitForChildren(agent) && agent.status === 'idle' && agent.session.seq === seq) break;
+        if (!await this.ctx.subagents.waitForTreeWork(agent) && agent.status === 'idle' && agent.session.seq === seq) break;
       }
       await this.ctx.sessions.flush(agent.session);
       await drain;

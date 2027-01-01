@@ -128,10 +128,10 @@ test('accept → prepare → DSH followup injects ordered native image parts and
     attachments: host, llm: { async resolveModelInfo() { return { inputModalities: ['text', 'image'] }; } },
     agents: { get(id) { return id === session.header.id ? agent : undefined; }, async create({ sessionId }) { session.header.id = sessionId; return { agent, async dispose() {} }; } },
     agentPresets: { async resolve() { return { id: 'standard' }; } }, agentDefaultModel: { currentSelection() { return agent.options; } },
-    workspaceRegistry: { async create() { return { path: directory, async attachSession() {} }; } },
+    workspaceRegistry: { environments: { mainDirectory(id) { assert.equal(id, 'local'); return directory; } }, async create() { return { defaultEnvironmentId: 'local', async attachSession() {} }; } },
     permissionPresets: { set(session, preset) { assert.equal(preset, 'read-only'); } }, sessions: { async flush() {} },
     on(name, fn) { events.set(name, fn); return () => events.delete(name); },
-    subagents: { async waitForChildren() { return false; }, async drainDescendants() {} },
+    subagents: { async waitForTreeWork() { return false; }, async drainDescendants() {} },
   };
   const driver = new DshDriver(ctx, store, { workspaceRoot: directory, agentPreset: 'standard', permissionPreset: 'read-only', taskTimeoutMs: 1000 });
   try { assert.equal(await driver.respond('owner', prepared, new AbortController().signal), '看到了图片'); }

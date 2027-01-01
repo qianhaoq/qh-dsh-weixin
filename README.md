@@ -4,11 +4,11 @@
 
 通过微信 ClawBot 的 iLink Bot API，直接向本机 DeepSeek Harness 发送文字和图片任务，并接收 DSH 的最终文字回复。插件运行在 DSH 的 Cordis profile 中，不依赖 OpenClaw，也不提供独立应用启动器。
 
-当前版本为 `0.2.1`，针对 DSH `0.2.1-rc.3` 和 Node.js 24.9+ 开发。iLink 接口可能变化；自动化测试使用协议 fixture，真实微信收发需要扫码后的人工验收。此项目由社区维护，并非腾讯或 DeepSeek 官方插件。媒体边界与配置见[图片入站说明](docs/media-mvp1.md)。设计与取舍见[架构说明](docs/architecture.md)、[社区对比](docs/comparison.md)；已有用户先读[升级说明](docs/upgrade-0.2.md)。
+当前版本为 `0.2.1`，精确匹配 DSH `0.4.0-rc.2`，Node.js 需满足 `^24.22.3 || >=26.13.1`。iLink 接口可能变化；自动化测试使用协议 fixture，真实微信收发需要扫码后的人工验收。此项目由社区维护，并非腾讯或 DeepSeek 官方插件。媒体边界与配置见[图片入站说明](docs/media-mvp1.md)。设计与取舍见[架构说明](docs/architecture.md)、[社区对比](docs/comparison.md)；已有用户先读[升级说明](docs/upgrade-0.2.md)。
 
 ## 安装
 
-先安装可用的 `dsh`。源码安装方法见 [DSH README](https://github.com/deepseek-ai/deepseek-harness#run-from-source)。私有仓库请使用已登录 GitHub 的 `gh` 克隆：
+先用 `dsh --version` 核对宿主版本。可安装 `@deepseek-ai/dsh@0.4.0-rc.2` 或按 [DSH README](https://github.com/deepseek-ai/deepseek-harness#run-from-source) 构建对应源码。继续使用 DSH `0.2.1-rc.3` 时请保留[升级前版本](https://github.com/qianhaoq/qh-dsh-weixin/tree/13a41ea1bbfd83076afb191f0d89be23b3bb0a88)。
 
 ```sh
 gh repo clone qianhaoq/qh-dsh-weixin
@@ -117,15 +117,14 @@ pnpm pack
 
 测试覆盖协议鉴权、64 位 ID、可信主机、扫码与验证码、凭据权限、游标事务、去重、发送者隔离、用户内顺序与用户间并行、队满控制、分段确认、手动续发、升级备份和有序清理。测试使用独立临时目录、可注入 transport 和事件屏障，不登录真实微信、不发送真实消息、不调用付费模型 API。CI 在 Linux 和 Windows 的 Node.js 24/26 上执行检查。
 
-另有针对已构建 DSH 源码 checkout 的集成测试：真实 CLI 加载插件，真实 Agent 通过本地 Messages mock 运行两轮，验证渠道说明已经记录到 Session。完整的模拟微信入站、调度、分段确认和账号运行实例重启还会验证游标与会话续接。测试创建独立 Harness home 和工作区，并关闭会话日志上传：
+集成测试使用真实 DSH CLI、独立工作区和临时 `DSH_HOME`，通过本地 Messages mock 驱动真实 Agent。默认从锁文件安装 mock。缺少 CLI、版本不符或用例未执行都会失败。
 
 ```sh
-DSH_SOURCE_DIR=/absolute/path/to/deepseek-harness \
-DSH_BIN=/absolute/path/to/dsh \
-pnpm run test:integration
+DSH_BIN="$(command -v dsh)" pnpm run test:integration
+DSH_BIN="$(command -v dsh)" DSH_PACKAGE=/absolute/path/to/plugin.tgz pnpm run test:integration
 ```
 
-未设置 `DSH_SOURCE_DIR` 时，这个单独的测试命令会明确跳过集成用例，不能算作集成通过。
+可选的 `DSH_SOURCE_DIR` 指向已构建的同版本 DSH 源码，用于加载其中的 mock。将 `DSH_PACKAGE` 设为本次 `pnpm pack` 输出的绝对路径，能在目录测试之外再验证归档内的实际模块。只读 DSH compatibility 作业用 `test:dsh-compat` 强制执行两种安装，检查默认禁用、会话和游标恢复、收图、回复重试、权限与卸载，成功后写入回执。不会上传账号状态。
 
 协议参考：[腾讯微信插件源码](https://github.com/Tencent/openclaw-weixin)、[DSH 插件开发](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)。微信接口兼容性和真实账号验收不能由 fixture 测试代替。
 

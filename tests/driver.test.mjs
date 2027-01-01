@@ -31,16 +31,69 @@ async function driverHarness(t, { resumeCwd, outcomes = [] } = {}) {
     },
     agentPresets: { async resolve() { return { id: 'standard' }; } },
     agentDefaultModel: { currentSelection() { return { provider: 'fixture', model: 'fixture' }; } },
-    workspaceRegistry: { async create() { return { path: directory, async attachSession(id) { attached.push(id); } }; } },
+    workspaceRegistry: { environments: { mainDirectory(id) { assert.equal(id, 'local'); return directory; } }, async create() { return { defaultEnvironmentId: 'local', async attachSession(id) { attached.push(id); } }; } },
     permissionPresets: { set(session, preset) { assert.equal(preset, 'danger-full-access'); } },
     sessions: { async flush() {} },
     on(name, fn) { events.set(name, fn); return () => events.delete(name); },
-    subagents: { async waitForChildren() { return false; }, async drainDescendants() {} },
+    subagents: { async waitForTreeWork() { return false; }, async drainDescendants() {} },
   };
   const driver = new DshDriver(ctx, store, { workspaceRoot: directory, agentPreset: 'standard', permissionPreset: 'danger-full-access', taskTimeoutMs: 10000 });
   onCleanup(() => driver.close());
   return { store, live, ctx, driver, created, resumed, disposed, attached, submitted, signal: new AbortController().signal };
 }
+
+test('a different workspace environment fails before resuming a saved Session', async t => {
+  const h = await driverHarness(t);
+  h.store.bind('owner', 'saved-session');
+  h.ctx.workspaceRegistry.environments.mainDirectory = () => '/other/workspace';
+  await assert.rejects(h.driver.respond('owner', 'private input', h.signal), /Workspace environment/u);
+  assert.equal(h.store.session('owner'), 'saved-session');
+  assert.deepEqual(h.resumed, []);
+  assert.deepEqual(h.created, []);
+  assert.deepEqual(h.submitted, []);
+});
+
+test('a reply waits for descendant work and a stable root Session before delivery', async t => {
+  const h = await driverHarness(t);
+  let waits = 0;
+  const flushes = [];
+  h.ctx.subagents.waitForTreeWork = async agent => {
+    assert.equal(h.live.get(agent.session.header.id), agent);
+    waits++;
+    if (waits === 1) return true;
+    if (waits === 2) agent.session.seq++;
+    return false;
+  };
+  h.ctx.sessions.flush = async () => { flushes.push(waits); };
+  assert.equal(await h.driver.respond('owner', 'one turn', h.signal), '继续回复');
+  assert.equal(waits, 3);
+  assert.equal(flushes.at(-1), 3);
+  assert.equal(h.submitted.length, 1);
+});
+
+test('aborting while waiting for children drains descendants before returning', async t => {
+  const h = await driverHarness(t);
+  const controller = new AbortController();
+  const waiting = Promise.withResolvers();
+  const drained = Promise.withResolvers();
+  h.ctx.subagents.waitForTreeWork = async () => {
+    waiting.resolve();
+    await drained.promise;
+    return false;
+  };
+  let drains = 0;
+  h.ctx.subagents.drainDescendants = async ([root]) => {
+    assert.equal(h.live.get(root.session.header.id), root);
+    drains++;
+    drained.resolve();
+  };
+  const response = h.driver.respond('owner', 'one turn', controller.signal);
+  await waiting.promise;
+  controller.abort();
+  await assert.rejects(response, { name: 'AbortError' });
+  assert.equal(drains, 1);
+  assert.equal(h.submitted.length, 1);
+});
 
 test('another owner holding the bound Session triggers a fresh channel Session and continues the task', async t => {
   const h = await driverHarness(t);
@@ -191,9 +244,9 @@ for (const propagateSignal of [false, true]) {
       agents: { get() {}, async create() { return { agent, async dispose() {} }; } },
       agentPresets: { async resolve() { return { id: 'standard' }; } },
       agentDefaultModel: { currentSelection() { return { provider: 'fixture', model: 'fixture' }; } },
-      workspaceRegistry: { async create() { return { path: directory, async attachSession() {} }; } },
+      workspaceRegistry: { environments: { mainDirectory(id) { assert.equal(id, 'local'); return directory; } }, async create() { return { defaultEnvironmentId: 'local', async attachSession() {} }; } },
       permissionPresets: { set() {} }, sessions: { async flush() {} }, on() { return () => {}; },
-      subagents: { async waitForChildren() { return false; }, async drainDescendants() {} },
+      subagents: { async waitForTreeWork() { return false; }, async drainDescendants() {} },
     };
     const driver = new DshDriver(ctx, store, { workspaceRoot: directory, agentPreset: 'standard', permissionPreset: 'read-only', taskTimeoutMs: 10000 });
     const controller = new AbortController();

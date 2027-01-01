@@ -11,7 +11,7 @@
 | [xmanrui/dsh-weixin](https://github.com/xmanrui/dsh-weixin/tree/16ca866af80e8b95b2d73619579894e817095122) | `0.1.0`，`16ca866` | 较小的微信桥接和 Host/HTTP 客户端适配层，提供扫码管理。 |
 | `@qianhaoq/qh-dsh-weixin` | 原始 `0.1.0` → 当前 `0.2.1` | 微信任务通道，默认 danger-full-access，使用原生 Agent、持久化和失败恢复。 |
 
-DSH 集成验证使用本机源码提交 `22ddee3792402c3e70ec5f86a63c3e3e895a2f60`。插件声明的宿主范围仍是精确 `0.2.1-rc.3`；没有据此宣称兼容所有 DSH 版本。
+DSH 集成验证使用本机源码提交 `22ddee3792402c3e70ec5f86a63c3e3e895a2f60`。此记录对应旧版 `0.2.1-rc.3`。当前版本精确锁定 `0.4.0-rc.2`，在目录安装和打包安装下分别用 npm 宿主验收。
 
 ## 优势与代价
 

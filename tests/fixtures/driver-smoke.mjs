@@ -4,13 +4,16 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setImmediate } from 'node:timers/promises';
-import { Store } from '../../dist/store.js';
-import { DshDriver } from '../../dist/driver.js';
-import { runAccount } from '../../dist/runtime.js';
-import { MediaPipeline } from '../../dist/media/pipeline.js';
-import { CdnClient } from '../../dist/media/cdn-client.js';
 import { encrypted, key } from './image-bytes.mjs';
-import { resolveConfig } from '../../dist/config.js';
+
+// Exercise the exact modules DSH installed, including when the source tree also has a dist/.
+const load = file => import(new URL(file, process.env.DSH_WEIXIN_ENTRY));
+const { Store } = await load('store.js');
+const { DshDriver } = await load('driver.js');
+const { runAccount } = await load('runtime.js');
+const { MediaPipeline } = await load('media/pipeline.js');
+const { CdnClient } = await load('media/cdn-client.js');
+const { resolveConfig } = await load('config.js');
 
 async function pipeline(ctx, options, root, parentSignal) {
   const state = join(root, 'pipeline'); await mkdir(state);

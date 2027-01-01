@@ -34,6 +34,6 @@ v1/v2 升级前 `VACUUM INTO` 到预建 0600 备份，事务内加 `input_json`�
 
 `pnpm check` 包含文字/命令/调度/投递回归，以及 wire、CDN、AES、流量、像素、落盘权限/配额、取消、恢复、GC、迁移和有序图片附件测试。
 
-`DSH_SOURCE_DIR=/absolute/path/to/deepseek-harness pnpm test:integration` 使用隔离 `DSH_HOME`、临时 profile 和本地 Messages mock，验证真实宿主图片解码/附件保存、user message/Session 图片引用、provider 请求的图片输入、相同 Session 恢复、显式配置的 read-only/never、分段回复和 unknown 后 `/retry` 不重跑 Agent；不接触现有 web 进程。
+`DSH_BIN=/absolute/path/to/dsh pnpm test:integration` 使用隔离 `DSH_HOME`、临时 profile 和本地 Messages mock，验证真实宿主图片解码/附件保存、user message/Session 图片引用、provider 请求的图片输入、相同 Session 恢复、显式配置的 read-only/never、分段回复和 unknown 后 `/retry` 不重跑 Agent；不接触现有 web 进程。
 
 仍需真实微信人工验收：单图、配文＋图、多图和实际部署视觉模型对已知图片的描述；当前线上路由是否声明 image、实际 CDN wire/域名及手机呈现，不能由 mock 测试替代。宿主 `validateImage`/`saveImages` 没有 AbortSignal 参数：插件取消后等待正在执行的有界宿主解码/保存退出，再完成清理；期间及完成后都不会晚到提交 Agent。媒体原件到期后不承诺原路径永久存在；宿主共享附件按其自身保留策略管理。
