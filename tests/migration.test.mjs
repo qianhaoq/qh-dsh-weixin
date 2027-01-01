@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { assertPrivate } from './private-access.mjs';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, SCHEMA_VERSION } from '../dist/store.js';
@@ -36,7 +37,7 @@ test('v1 migration preserves cursor, Session mapping, replies and unknown delive
   finally { upgraded.close(); }
   const backups = (await readdir(root)).filter(name => /^messages\.v1\..*\.sqlite$/u.test(name));
   assert.equal(backups.length, 1);
-  assert.equal((await stat(join(root, backups[0]))).mode & 0o777, 0o600);
+  await assertPrivate(join(root, backups[0]), 0o600);
   const backup = new DatabaseSync(join(root, backups[0]));
   try { assert.equal(backup.prepare("SELECT value FROM metadata WHERE key='schema_version'").get().value, '1'); }
   finally { backup.close(); }

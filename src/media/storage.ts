@@ -2,7 +2,7 @@
 import { constants, chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync } from 'node:fs';
 import { open, rename, rm } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, parse, resolve, sep } from 'node:path';
 import type { ImageMediaType } from '@deepseek-ai/dsh-attachment';
 import type { Artifact } from './types.js';
 import { MediaError } from './types.js';
@@ -10,8 +10,9 @@ import { MediaError } from './types.js';
 /** Reject symlinks in every existing ancestor; repair permissions only on the owned directory. */
 export function privateDirectory(path: string): void {
   const absolute = resolve(path);
-  let current: string = sep;
-  for (const component of absolute.split(sep).filter(Boolean)) {
+  const { root } = parse(absolute);
+  let current = root;
+  for (const component of absolute.slice(root.length).split(sep).filter(Boolean)) {
     current = join(current, component);
     try {
       const info = lstatSync(current);
@@ -31,6 +32,9 @@ export function privateFile(path: string): void {
   chmodSync(path, 0o600);
 }
 async function syncDirectory(path: string): Promise<void> {
+  // Windows cannot FlushFileBuffers on a read-only directory handle. The
+  // writable temporary file is synced on every platform before the rename.
+  if (process.platform === 'win32') return;
   const handle = await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { await handle.sync(); } finally { await handle.close(); }
 }

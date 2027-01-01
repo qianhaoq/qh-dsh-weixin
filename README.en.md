@@ -4,9 +4,11 @@ English | [中文](README.md)
 
 A community Cordis plugin connecting WeChat ClawBot directly to DeepSeek Harness through the iLink bot API. It sends text and inbound image prompts to channel-owned DSH Sessions and returns final text responses. OpenClaw is not required. This project is not an official Tencent or DeepSeek product.
 
-Version `0.2.1` targets DSH `0.2.1-rc.3` and Node.js 24.9+. Protocol fixtures cover automated behavior; real WeChat compatibility still requires QR login and an account-level acceptance test. See the Chinese [architecture](docs/architecture.md), [community comparison](docs/comparison.md), and [0.2 upgrade guide](docs/upgrade-0.2.md).
+Version `0.2.1` requires DSH `0.4.0-rc.2` and Node.js `^24.22.3 || >=26.13.1`. Protocol fixtures cover automated behavior; real WeChat compatibility still requires QR login and an account-level acceptance test. See the Chinese [architecture](docs/architecture.md), [community comparison](docs/comparison.md), and [0.2 upgrade guide](docs/upgrade-0.2.md).
 
 ## Install and connect
+
+Check `dsh --version` first. Install `@deepseek-ai/dsh@0.4.0-rc.2` or build the matching source. For DSH `0.2.1-rc.3`, keep the [previous checkout](https://github.com/qianhaoq/qh-dsh-weixin/tree/13a41ea1bbfd83076afb191f0d89be23b3bb0a88).
 
 ```sh
 gh repo clone qianhaoq/qh-dsh-weixin
@@ -66,7 +68,7 @@ pnpm pack
 
 Tests use isolated temporary directories, injected transports and state barriers. They do not log in to WeChat, send live messages, or call paid model APIs. CI covers Linux and Windows with Node.js 24 and 26. Source references: [Tencent's WeChat plugin](https://github.com/Tencent/openclaw-weixin) and [DSH plugin packaging](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md).
 
-An additional integration test loads the bundle through a real source-built DSH CLI, drives two Agent turns against the local Messages mock, and checks that channel context is logged. It also runs the complete simulated WeChat ingress, scheduling and multipart acknowledgement pipeline across account-runtime restart, checking both the polling cursor and persistent Session. It uses an isolated Harness home and workspace with session-log uploads disabled. Run `DSH_SOURCE_DIR=/absolute/path/to/deepseek-harness DSH_BIN=/absolute/path/to/dsh pnpm run test:integration` after building DSH. Without `DSH_SOURCE_DIR`, this separate command explicitly skips the integration case and does not establish integration success.
+An additional integration test loads the bundle through a real DSH CLI, drives two Agent turns against the local Messages mock, and checks that channel context is logged. It also runs the complete simulated WeChat ingress, scheduling and multipart acknowledgement pipeline across account-runtime restart, checking both the polling cursor and persistent Session. It uses an isolated Harness home and workspace with session-log uploads disabled. Run `DSH_BIN=/absolute/path/to/dsh pnpm run test:integration`. The test uses the locked npm mock unless `DSH_SOURCE_DIR` points to a matching, built source checkout. A missing CLI or version mismatch fails the test. Set `DSH_PACKAGE` to the absolute path reported by `pnpm pack` to repeat it with the installed archive. The read-only compatibility job requires both installations, a disabled default, inbound images, retry and permission checks, session and cursor recovery, and clean removal.
 
 ## Inbound images (MVP1)
 

@@ -1,0 +1,37 @@
+name: DSH compatibility
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.npmrc'
+      - 'tsconfig*.json'
+      - 'cordis.patch.yml'
+      - 'examples/**'
+      - '.github/workflows/ci.yml'
+      - 'package*.json'
+      - '.github/dsh-compat.json'
+      - '.github/workflows/dsh-compat.yml'
+      - '.github/workflows/dsh-update.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'latest, baseline, alpha or an exact DSH version'
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  dsh:
+    uses: qianhaoq/devflow-gates/.github/workflows/dsh-compat.yml@331fb5b4bdd0d1341c4e429fc797ce633460e809 # devflow-gates#34
+    with:
+      target: ${{ inputs.target || 'latest' }}
+      build_command: |
+        pnpm install --frozen-lockfile
+        pnpm pack --pack-destination "$DSH_PACK_DIR"
