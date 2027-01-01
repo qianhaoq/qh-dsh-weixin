@@ -20,23 +20,30 @@ export async function assertPrivate(path, mode) {
   const script = `
     $ErrorActionPreference = 'Stop'
     $sid = [System.Security.Principal.SecurityIdentifier]
-    $acl = Get-Acl -LiteralPath $env:DSH_TEST_PATH
-    $allow = @($acl.GetAccessRules($true, $true, $sid) | Where-Object {
-      $_.AccessControlType -eq 'Allow' -and -not ($_.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly)
-    } | ForEach-Object { $_.IdentityReference.Value })
-    @{
-      user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-      owner = $acl.GetOwner($sid).Value
-      allow = $allow
-    } | ConvertTo-Json -Compress
+    $path = $env:DSH_TEST_PATH
+    if ([System.IO.Directory]::Exists($path)) {
+      $acl = [System.IO.Directory]::GetAccessControl($path)
+    } else {
+      $acl = [System.IO.File]::GetAccessControl($path)
+    }
+    [Console]::WriteLine([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+    [Console]::WriteLine($acl.GetOwner($sid).Value)
+    foreach ($rule in $acl.GetAccessRules($true, $true, $sid)) {
+      if ($rule.AccessControlType -eq 'Allow' -and -not ($rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly)) {
+        [Console]::WriteLine($rule.IdentityReference.Value)
+      }
+    }
   `;
-  const access = JSON.parse(execFileSync(
+  // A pwsh runner may set PSModulePath for a different PowerShell version.
+  // Keep the Windows PowerShell process independent of imported cmdlets.
+  const [user, owner, ...allow] = execFileSync(
     join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-Command', script],
     { encoding: 'utf8', env: { ...process.env, DSH_TEST_PATH: path }, timeout: 15000 },
-  ));
-  const trusted = new Set([access.user, 'S-1-5-18', 'S-1-5-32-544']);
-  assert.ok(trusted.has(access.owner), 'unexpected owner of private state');
-  assert.ok(access.allow.length > 0, 'missing private DACL');
-  for (const sid of access.allow) assert.ok(trusted.has(sid), 'unexpected allow entry on private state: ' + sid);
+  ).trim().split(/\r?\n/u);
+  assert.match(user, /^S-1-\d+(?:-\d+)+$/u, 'missing Windows user SID');
+  const trusted = new Set([user, 'S-1-5-18', 'S-1-5-32-544']);
+  assert.ok(trusted.has(owner), 'unexpected owner of private state');
+  assert.ok(allow.length > 0, 'missing private DACL');
+  for (const sid of allow) assert.ok(trusted.has(sid), 'unexpected allow entry on private state: ' + sid);
 }
