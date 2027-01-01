@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stat } from 'node:fs/promises';
+import { assertPrivate } from './private-access.mjs';
 import { join } from 'node:path';
 import { login, saveCredentials, readCredentials } from '../dist/login.js';
 import { fixture, apiOptions, auth } from './helpers.mjs';
@@ -14,7 +14,7 @@ test('QR login handles phone verification and saves owner-only credentials', asy
   assert.deepEqual(codes, [undefined, '123456']);
   await saveCredentials(directory, result);
   assert.deepEqual(await readCredentials(directory, apiOptions.allowedApiHosts), auth);
-  if (process.platform !== 'win32') assert.equal((await stat(join(directory, 'credentials.json'))).mode & 0o777, 0o600);
+  await assertPrivate(join(directory, 'credentials.json'), 0o600);
 });
 
 test('QR redirects cannot send the login challenge to an untrusted host', async () => {

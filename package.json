@@ -50,7 +50,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-notices.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "pnpm run build && node --test tests/*.test.mjs",
+    "test": "pnpm run build && node --test --test-timeout=90000 tests/*.test.mjs",
     "test:dsh-compat": "node --test tests/integration/source-dsh.test.mjs",
     "test:integration": "pnpm run build && node --test tests/integration/*.test.mjs",
     "check": "pnpm run typecheck && pnpm test",

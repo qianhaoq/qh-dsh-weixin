@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, stat, symlink, mkdir, writeFile, readdir, chmod } from 'node:fs/promises';
+import { assertPrivate } from './private-access.mjs';
+import { readFile, symlink, mkdir, writeFile, readdir, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { messageSchema } from '../dist/protocol.js';
@@ -143,9 +144,9 @@ test('accept → prepare → DSH followup injects ordered native image parts and
     const artifacts = db.prepare('SELECT * FROM media_artifacts').all(); assert.equal(artifacts.length, 2);
     assert.ok(artifacts.every(a => a.bytes === png.length && a.attachment_json && a.sha256.length === 64));
     assert.ok(db.prepare('SELECT descriptor_json FROM inbound_media').all().every(m => m.descriptor_json === null));
-    for (const a of artifacts) { assert.deepEqual(await readFile(join(directory, 'inbound', a.relative_path)), png); assert.equal((await stat(join(directory, 'inbound', a.relative_path))).mode & 0o777, 0o600); }
+    for (const a of artifacts) { assert.deepEqual(await readFile(join(directory, 'inbound', a.relative_path)), png); await assertPrivate(join(directory, 'inbound', a.relative_path), 0o600); }
   } finally { db.close(); }
-  assert.equal((await stat(join(directory, 'inbound'))).mode & 0o777, 0o700);
+  await assertPrivate(join(directory, 'inbound'), 0o700);
 });
 
 test('voice/video are explicit stage notices and never initiate CDN or Agent work', async t => {
@@ -235,7 +236,7 @@ test('quota, private permissions, symlink refusal, orphan cleanup and expired GC
   assert.equal(prepared.usable, false); assert.match(prepared.notices[0], /存储已满/);
   const unsafe = join(directory, 'unsafe'); await symlink(directory, unsafe);
   assert.throws(() => new InboundStorage(unsafe, 1e9), { code: 'UNSAFE_DIRECTORY' });
-  await chmod(directory, 0o755); new InboundStorage(directory, 1e9); assert.equal((await stat(directory)).mode & 0o777, 0o700);
+  await chmod(directory, 0o755); new InboundStorage(directory, 1e9); await assertPrivate(directory, 0o700);
   const storage = new InboundStorage(directory, 1e9); const temp = await storage.temporary('00000000-0000-0000-0000-000000000000'); await temp.write(png); await temp.finish();
   await storage.reconcile(new Set()); assert.deepEqual(await readdir(storage.root), []);
   const second = setupPipeline(store, directory);

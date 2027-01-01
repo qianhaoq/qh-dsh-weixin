@@ -6,7 +6,7 @@
 
 1. 接收事务保存原序 text/media/notice 清单、媒体下载描述符和同步游标；不执行网络或附件保存。可靠 envelope 缺少身份/回复上下文使事务失败；坏媒体作为局部失败记账，推进游标。未授权、群聊和 bot echo 不创建下载任务。
 2. 原用户队列中的 RunningTask 先进入 `phase=preparing`。消息第一次准备时保存 120 秒截止时间；下载并发默认 2，验证/附件保存并发 1，排队与 1/3 秒退避都消耗该预算。只有网络/429/5xx 最多三次；重启不重置尝试次数和截止时间。
-3. 图片流式解密到私有随机暂存文件，同时限制密文/明文。通过 PKCS#7、字节格式、像素尺寸和宿主完整解码后，fsync、同文件系统 rename、fsync 目录，再提交原件大小/MIME/SHA-256 及 ready 状态。原件发布后清除临时 URL/key。
+3. 图片流式解密到私有随机暂存文件，同时限制密文/明文。通过 PKCS#7、字节格式、像素尺寸和宿主完整解码后，先对已写入的文件执行 fsync，再在同一目录原子重命名。POSIX 额外同步父目录，Windows 不支持通过 Node 对只读目录句柄刷盘。最后提交原件大小/MIME/SHA-256 及 ready 状态。原件发布后清除临时 URL/key。
 4. 检查渠道 Agent 当前 Session 的 provider/model：`llm.resolveModelInfo` 必须明确包含 `image`。不可确认时只保存原件并返回准确 notice。支持时调用 `attachments.saveImages`，把真实返回引用连同文字说明按原序组成 image parts，落 `prepared_json`；绝不伪造引用、直接写宿主附件目录或把绝对路径当作视觉输入。
 5. 调用 driver 前提交 `phase=agent`。同一微信消息最多一次 user message、一次 Agent 任务。局部失败说明进入 user message，并由 Engine 强制添加到最终回复前缀。没有可消费内容则本地 notice，不提交 Agent。
 
@@ -18,7 +18,7 @@ CDN 与 iLink API 的 host allowlist 完全分开，默认仅 `novac2c.cdn.weixi
 
 图片优先 32 位 hex `image_item.aeskey`，否则 `media.aes_key` 支持 base64(16 raw bytes) 与 base64(32 ASCII hex)。编码严格校验，AES-128-ECB/PKCS#7 失败不回退明文。只有明确 `encrypt_type=0` 且无 key 才允许明文，仍须完整验图。未知加密方式拒绝。
 
-原件存于 `stateDirectory/inbound/<本机 media UUID>/original.<字节验证格式>`；远端 ID、用户名与文件名不参与路径。目录/文件 `0700/0600`，检查已有对象归属和符号链接，暂存文件排他创建并 no-follow。数据库、WAL/SHM 和迁移备份同样私有。单图默认 10 MiB、3200 万像素，注入图片默认最多 4 张/12 MiB，且取宿主数量/字节/像素/尺寸限制中的更严格值；原件合计 60 MiB。图片内存读取有界，完整解码由可信宿主附件服务负责，不安装额外解码器。
+原件存于 `stateDirectory/inbound/<本机 media UUID>/original.<字节验证格式>`；远端 ID、用户名与文件名不参与路径。POSIX 目录和文件分别为 `0700` 和 `0600`，并检查已有对象归属。Windows 继承本机 NTFS 访问控制，请使用仅当前用户和系统管理员可访问的私有目录。各平台均检查符号链接，暂存文件排他创建并 no-follow。数据库、WAL/SHM 和迁移备份同样私有。单图默认 10 MiB、3200 万像素，注入图片默认最多 4 张/12 MiB，且取宿主数量/字节/像素/尺寸限制中的更严格值；原件合计 60 MiB。图片内存读取有界，完整解码由可信宿主附件服务负责，不安装额外解码器。
 
 原件、暂存及在途最坏情况预留受默认 1 GiB 配额限制；预留保守计数，额度不足时先清理到期终态数据，再明确拒绝媒体，文字/控制仍可用。GC 先保存待删清单，再幂等删文件，最后删数据库引用；启动、下载前、投递后及每小时维护时清理无主文件，跳过活跃媒体。仅清理 done 且超过 `historyRetentionDays` 的记录；unknown 和未完成任务保留。宿主共享附件不由本插件清理，也不计入这 1 GiB。
 
@@ -26,7 +26,7 @@ Agent 使用配置的 permissionPreset（默认 `danger-full-access`）和审批
 
 ## schema v3 与许可
 
-v1/v2 升级前 `VACUUM INTO` 到预建 0600 备份，事务内加 `input_json`、`prepared_json`、`phase`、`prepare_deadline` 及 `inbound_media`、`media_artifacts`、`media_gc`，最后写 schema 3。旧文字补等价清单，保留 rowid、message ID、游标、Session、outbox/client ID；历史媒体 notice 不补抓、不重放。迁移失败回滚；较新 schema 拒绝打开。回退必须恢复对应备份，会丢失备份之后的新状态。
+v1/v2 升级前 `VACUUM INTO` 到预建的私有备份，事务内加 `input_json`、`prepared_json`、`phase`、`prepare_deadline` 及 `inbound_media`、`media_artifacts`、`media_gc`，最后写 schema 3。旧文字补等价清单，保留 rowid、message ID、游标、Session、outbox/client ID；历史媒体 notice 不补抓、不重放。迁移失败回滚；较新 schema 拒绝打开。回退必须恢复对应备份，会丢失备份之后的新状态。
 
 `src/vendor/tencent-weixin` 仅精简移植腾讯 2.4.10 的 AES/key/下载 URL 规则，附完整 Tencent MIT、源文件摘要与修改清单。构建把 LICENSE/SOURCES.md 复制进 dist，发布包同时带仓库 NOTICE 和第三方许可。不包含上游 downloader、插件注册、账号管理或出站媒体代码。
 
