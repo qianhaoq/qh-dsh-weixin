@@ -10,7 +10,7 @@
 
 先用 `dsh --version` 核对宿主版本。可安装 `@deepseek-ai/dsh@0.4.0-rc.2` 或按 [DSH README](https://github.com/deepseek-ai/deepseek-harness#run-from-source) 构建对应源码。继续使用 DSH `0.2.1-rc.3` 时请保留[升级前版本](https://github.com/qianhaoq/qh-dsh-weixin/tree/13a41ea1bbfd83076afb191f0d89be23b3bb0a88)。
 
-在 DSH 的 **插件** 页面用 npm 包名 `@qianhaoq/qh-dsh-weixin` 安装。后续点 **刷新 → 微信插件 → 更新到…** 并确认。源码或归档用户先在原配置中用 npm 包名重新安装一次，保留已有凭据和配置。更新不会自动启用微信或扩大权限。
+在 DSH 的 **插件** 页面用 npm 包名 `@qianhaoq/qh-dsh-weixin` 安装。后续点 **刷新**，打开 `@qianhaoq/qh-dsh-weixin`，点 **升级到…**，在弹窗里确认 **更新**。源码或归档用户先在原配置中用 npm 包名重新安装一次，保留已有凭据和配置。更新不会自动启用微信或扩大权限。
 
 终端安装时，下面的命令会将插件加入日常 Web 配置和单独的扫码配置。已有登录凭据时只需第一行。首次登录前，先将 [login.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/login.patch.yml) 和 [run.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/run.patch.yml) 分别保存到当前目录的 `examples` 文件夹。
 
