@@ -10,15 +10,17 @@ Version `0.2.1` requires DSH `0.4.0-rc.2` and Node.js `^24.22.3 || >=26.13.1`. P
 
 Check `dsh --version` first. Install `@deepseek-ai/dsh@0.4.0-rc.2` or build the matching source. For DSH `0.2.1-rc.3`, keep the [previous checkout](https://github.com/qianhaoq/qh-dsh-weixin/tree/13a41ea1bbfd83076afb191f0d89be23b3bb0a88).
 
+In DSH **Plugins**, install `@qianhaoq/qh-dsh-weixin` from npm. Refresh the list, open the plugin and confirm **Update to…** when a compatible version appears. For a local checkout or archive, switch to npm once in the same profile. Keep your existing credentials and settings. Updating leaves activation and permissions under your control.
+
+For a terminal install, use the first line for your Web profile. For a new login, also save [login.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/login.patch.yml) and [run.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/run.patch.yml) under `examples` in your current directory and run the remaining lines.
+
 ```sh
-gh repo clone qianhaoq/qh-dsh-weixin
-cd qh-dsh-weixin
-pnpm install --frozen-lockfile
-pnpm test
-dsh plugin --profile web add "$PWD"
-dsh plugin --profile weixin-login add "$PWD"
+dsh plugin --profile web add @qianhaoq/qh-dsh-weixin@latest
+dsh plugin --profile weixin-login add @qianhaoq/qh-dsh-weixin@latest
 dsh --profile weixin-login --patch "$PWD/examples/login.patch.yml"
 ```
+
+Profiles update independently. The login profile is only needed when signing in.
 
 Scan the terminal QR code with WeChat and confirm on the phone. Enter a phone verification code in the terminal if requested. An expired QR requires another login attempt. Credentials are stored in `$DSH_HOME/weixin/credentials.json`, with `~/.dsh` as the default Harness home. The plugin never reads OpenClaw credentials; use a dedicated bot binding and do not poll the same bot from two applications.
 
