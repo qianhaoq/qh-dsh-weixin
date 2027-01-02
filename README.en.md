@@ -10,13 +10,16 @@ Version `0.2.1` requires DSH `0.4.0-rc.2` and Node.js `^24.22.3 || >=26.13.1`. P
 
 Check `dsh --version` first. Install `@deepseek-ai/dsh@0.4.0-rc.2` or build the matching source. For DSH `0.2.1-rc.3`, keep the [previous checkout](https://github.com/qianhaoq/qh-dsh-weixin/tree/13a41ea1bbfd83076afb191f0d89be23b3bb0a88).
 
-In DSH **Plugins**, install `@qianhaoq/qh-dsh-weixin` from npm. Refresh the list, open the plugin and confirm **Update to…** when a compatible version appears. For a local checkout or archive, switch to npm once in the same profile. Keep your existing credentials and settings. Updating leaves activation and permissions under your control.
+In DSH **Plugins**, install `@qianhaoq/qh-dsh-weixin` from npm. Refresh the list, open the plugin and confirm **Update to…** when a compatible version appears. Keep your existing credentials and settings. Updating leaves activation and permissions under your control.
 
-For a terminal install, use the first line for your Web profile. For a new login, also save [login.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/login.patch.yml) and [run.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/run.patch.yml) under `examples` in your current directory and run the remaining lines.
+For a terminal install with an existing login, run the first two lines for the Web profile. For a new login, also save [login.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/login.patch.yml) and [run.patch.yml](https://github.com/qianhaoq/qh-dsh-weixin/blob/main/examples/run.patch.yml) under `examples` in your current directory and run the remaining lines.
+
+For a local archive or checkout, close DSH and run these commands once in the same profile. They look up the exact npm version first because pnpm can resolve `@latest` to an older release during its waiting period.
 
 ```sh
-dsh plugin --profile web add @qianhaoq/qh-dsh-weixin@latest
-dsh plugin --profile weixin-login add @qianhaoq/qh-dsh-weixin@latest
+plugin_version=$(npm view @qianhaoq/qh-dsh-weixin@latest version --prefer-online)
+dsh plugin --profile web add "@qianhaoq/qh-dsh-weixin@${plugin_version:?}" --save-exact
+dsh plugin --profile weixin-login add "@qianhaoq/qh-dsh-weixin@${plugin_version:?}" --save-exact
 dsh --profile weixin-login --patch "$PWD/examples/login.patch.yml"
 ```
 
